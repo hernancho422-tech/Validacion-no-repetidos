@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comparador de Entregas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #141720;
+    --surface2: #1c2030;
+    --border: #2a2f45;
+    --accent: #00e5a0;
+    --accent2: #ff6b35;
+    --warn: #ffd166;
+    --text: #e8eaf0;
+    --muted: #6b7394;
+    --green: #00e5a0;
+    --red: #ff4d6d;
+    --blue: #4d9fff;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(0,229,160,0.05) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(77,159,255,0.05) 0%, transparent 50%);
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(20,23,32,0.8);
+    backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  header p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  /* Upload zone */
+  .upload-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  @media(max-width: 700px) {
+    .upload-grid { grid-template-columns: 1fr; }
+  }
+
+  .upload-card {
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+    position: relative;
+  }
+
+  .upload-card:hover, .upload-card.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.04);
+  }
+
+  .upload-card.loaded {
+    border-style: solid;
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.06);
+  }
+
+  .upload-card input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+
+  .upload-icon { font-size: 32px; margin-bottom: 10px; }
+
+  .upload-card h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .upload-card .subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    margin-bottom: 10px;
+  }
+
+  .upload-card .file-name {
+    font-size: 12px;
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+    margin-top: 8px;
+    display: none;
+  }
+
+  .upload-card.loaded .file-name { display: block; }
+  .upload-card.loaded .upload-hint { display: none; }
+
+  .upload-hint {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Column selector */
+  .config-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  @media(max-width: 700px) { .config-row { grid-template-columns: 1fr; } }
+
+  .select-group {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+
+  .select-group label {
+    display: block;
+    font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--muted);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .select-group select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .select-group select:focus {
+    border-color: var(--accent);
+  }
+
+  /* Action button */
+  .btn-analyze {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-analyze:hover { background: #00ffa8; transform: translateY(-1px); }
+  .btn-analyze:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; transform: none; }
+
+  /* Stats cards */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  @media(max-width: 600px) { .stats-grid { grid-template-columns: 1fr; } }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.atendidos::before { background: var(--green); }
+  .stat-card.faltantes::before { background: var(--red); }
+  .stat-card.repetidos::before { background: var(--warn); }
+
+  .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    margin-bottom: 6px;
+  }
+
+  .stat-num {
+    font-size: 32px;
+    font-weight: 700;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .stat-card.atendidos .stat-num { color: var(--green); }
+  .stat-card.faltantes .stat-num { color: var(--red); }
+  .stat-card.repetidos .stat-num { color: var(--warn); }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 4px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 7px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    transition: all 0.2s;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .tab-btn.active {
+    background: var(--surface2);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  }
+
+  .tab-btn .badge {
+    font-size: 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    padding: 1px 6px;
+    border-radius: 20px;
+    background: var(--border);
+  }
+
+  .tab-btn.active .badge { background: var(--surface); }
+
+  /* Table area */
+  .table-panel {
+    display: none;
+  }
+
+  .table-panel.active {
+    display: block;
+  }
+
+  .table-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 160px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--muted); }
+
+  .btn-download {
+    padding: 8px 16px;
+    background: var(--surface2);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .btn-download:hover { background: rgba(0,229,160,0.1); }
+
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    max-height: 420px;
+    overflow-y: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  thead th {
+    background: var(--surface2);
+    padding: 10px 14px;
+    text-align: left;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(42,47,69,0.5);
+    transition: background 0.1s;
+  }
+
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  tbody tr:last-child { border-bottom: none; }
+
+  tbody td {
+    padding: 9px 14px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  tbody td:first-child {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .pill.green { background: rgba(0,229,160,0.15); color: var(--green); }
+  .pill.red { background: rgba(255,77,109,0.15); color: var(--red); }
+  .pill.yellow { background: rgba(255,209,102,0.15); color: var(--warn); }
+
+  .table-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Empty/loading states */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+
+  .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-state p { font-size: 13px; }
+
+  #results-section { display: none; }
+
+  .progress-bar {
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 20px;
+    overflow: hidden;
+    display: none;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.3s;
+    border-radius: 2px;
+  }
+
+  .msg { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 12px; font-family: 'IBM Plex Mono', monospace; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📊</div>
+  <div>
+    <h1>Comparador de Entregas</h1>
+    <p>Lista principal vs. personas ya atendidas</p>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Upload -->
+  <div class="upload-grid">
+    <div class="upload-card" id="zone1" ondragover="drag(event,'zone1')" ondragleave="dragLeave('zone1')" ondrop="drop(event,'zone1')">
+      <input type="file" accept=".xlsx,.xls" id="file1" onchange="handleFile(event, 1)">
+      <div class="upload-icon">📋</div>
+      <h3>Lista Principal (KOKAN)</h3>
+      <div class="subtitle">Todas las personas aprobadas</div>
+      <div class="upload-hint">Clic o arrastra el archivo aquí</div>
+      <div class="file-name" id="name1">—</div>
+    </div>
+
+    <div class="upload-card" id="zone2" ondragover="drag(event,'zone2')" ondragleave="dragLeave('zone2')" ondrop="drop(event,'zone2')">
+      <input type="file" accept=".xlsx,.xls" id="file2" onchange="handleFile(event, 2)">
+      <div class="upload-icon">✅</div>
+      <h3>Lista Atendidos (RIT)</h3>
+      <div class="subtitle">Personas que ya recibieron entrega</div>
+      <div class="upload-hint">Clic o arrastra el archivo aquí</div>
+      <div class="file-name" id="name2">—</div>
+    </div>
+  </div>
+
+  <!-- Column selector -->
+  <div class="config-row" id="col-config" style="display:none">
+    <div class="select-group">
+      <label>Columna de ID — Lista Principal</label>
+      <select id="col1"></select>
+    </div>
+    <div class="select-group">
+      <label>Columna de ID — Lista Atendidos</label>
+      <select id="col2"></select>
+    </div>
+  </div>
+
+  <!-- Analyze button -->
+  <button class="btn-analyze" id="btn-analyze" onclick="analyze()" disabled>
+    ▶ Comparar listas
+  </button>
+
+  <!-- Progress -->
+  <div class="progress-bar" id="progress-bar">
+    <div class="progress-fill" id="progress-fill"></div>
+  </div>
+  <div class="msg" id="msg"></div>
+
+  <!-- Results -->
+  <div id="results-section">
+    <div class="stats-grid">
+      <div class="stat-card atendidos">
+        <div class="stat-label">✅ Ya Atendidos</div>
+        <div class="stat-num" id="n-atendidos">0</div>
+        <div class="stat-sub">personas encontradas en RIT</div>
+      </div>
+      <div class="stat-card faltantes">
+        <div class="stat-label">❌ Faltantes</div>
+        <div class="stat-num" id="n-faltantes">0</div>
+        <div class="stat-sub">aún no han recibido entrega</div>
+      </div>
+      <div class="stat-card repetidos">
+        <div class="stat-label">⚠ Repetidos</div>
+        <div class="stat-num" id="n-repetidos">0</div>
+        <div class="stat-sub">IDs duplicados en RIT</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-faltantes" onclick="switchTab('faltantes')">
+        ❌ Faltantes <span class="badge" id="badge-faltantes">0</span>
+      </button>
+      <button class="tab-btn" id="tab-atendidos" onclick="switchTab('atendidos')">
+        ✅ Atendidos <span class="badge" id="badge-atendidos">0</span>
+      </button>
+      <button class="tab-btn" id="tab-repetidos" onclick="switchTab('repetidos')">
+        ⚠ Repetidos <span class="badge" id="badge-repetidos">0</span>
+      </button>
+    </div>
+
+    <!-- Faltantes -->
+    <div class="table-panel active" id="panel-faltantes">
+      <div class="table-controls">
+        <input type="text" class="search-input" placeholder="🔍 Buscar por nombre, cédula..." oninput="filterTable('faltantes', this.value)">
+        <button class="btn-download" onclick="downloadExcel('faltantes')">⬇ Descargar Excel</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table id="tbl-faltantes"><thead><tr></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="table-footer">
+          <span id="footer-faltantes">0 registros</span>
+          <span style="color:var(--red)">● Pendientes de atención</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Atendidos -->
+    <div class="table-panel" id="panel-atendidos">
+      <div class="table-controls">
+        <input type="text" class="search-input" placeholder="🔍 Buscar..." oninput="filterTable('atendidos', this.value)">
+        <button class="btn-download" onclick="downloadExcel('atendidos')">⬇ Descargar Excel</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table id="tbl-atendidos"><thead><tr></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="table-footer">
+          <span id="footer-atendidos">0 registros</span>
+          <span style="color:var(--green)">● Entrega confirmada</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Repetidos -->
+    <div class="table-panel" id="panel-repetidos">
+      <div class="table-controls">
+        <input type="text" class="search-input" placeholder="🔍 Buscar..." oninput="filterTable('repetidos', this.value)">
+        <button class="btn-download" onclick="downloadExcel('repetidos')">⬇ Descargar Excel</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table id="tbl-repetidos"><thead><tr></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="table-footer">
+          <span id="footer-repetidos">0 registros</span>
+          <span style="color:var(--warn)">● IDs duplicados en lista RIT</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// State
+const state = {
+  wb1: null, wb2: null,
+  data: { faltantes: [], atendidos: [], repetidos: [] },
+  filtered: { faltantes: [], atendidos: [], repetidos: [] },
+  headers: { faltantes: [], atendidos: [], repetidos: [] }
+};
+
+// Drag & drop
+function drag(e, id) { e.preventDefault(); document.getElementById(id).classList.add('drag-over'); }
+function dragLeave(id) { document.getElementById(id).classList.remove('drag-over'); }
+function drop(e, id) {
+  e.preventDefault();
+  dragLeave(id);
+  const num = id === 'zone1' ? 1 : 2;
+  const f = e.dataTransfer.files[0];
+  if (f) processFile(f, num);
+}
+
+function handleFile(e, num) {
+  const f = e.target.files[0];
+  if (f) processFile(f, num);
+}
+
+function processFile(file, num) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const data = new Uint8Array(e.target.result);
+    const wb = XLSX.read(data, { type: 'array', cellDates: true });
+    // Find the right sheet (skip title rows)
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    if (num === 1) { state.wb1 = wb; populateCols(wb, 'col1'); }
+    else { state.wb2 = wb; populateCols(wb, 'col2'); }
+
+    const zone = document.getElementById(`zone${num}`);
+    zone.classList.add('loaded');
+    document.getElementById(`name${num}`).textContent = '📄 ' + file.name;
+    checkReady();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function getHeaderRow(wb) {
+  // Try to find header row (skip rows until we find one with data)
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+  for (let i = 0; i < Math.min(10, rows.length); i++) {
+    const nonempty = rows[i].filter(c => c !== '' && c !== null && c !== undefined);
+    if (nonempty.length >= 3) return { headers: rows[i].map(String), startRow: i };
+  }
+  return { headers: rows[0].map(String), startRow: 0 };
+}
+
+function populateCols(wb, selectId) {
+  const { headers } = getHeaderRow(wb);
+  const sel = document.getElementById(selectId);
+  sel.innerHTML = '';
+  headers.forEach((h, i) => {
+    if (h.trim() === '') return;
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = h;
+    // Auto-detect ID column
+    const lower = h.toLowerCase();
+    if (lower.includes('cédula') || lower.includes('cedula') || lower.includes('documento') || lower.includes('identificaci')) {
+      opt.selected = true;
+    }
+    sel.appendChild(opt);
+  });
+  document.getElementById('col-config').style.display = 'grid';
+}
+
+function checkReady() {
+  const ready = state.wb1 && state.wb2;
+  document.getElementById('btn-analyze').disabled = !ready;
+}
+
+function parseWorkbook(wb, colIdx) {
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const { headers, startRow } = getHeaderRow(wb);
+  const all = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+  const dataRows = all.slice(startRow + 1).filter(row =>
+    row.some(c => c !== '' && c !== null && c !== undefined)
+  );
+  return { headers, rows: dataRows, colIdx: parseInt(colIdx) };
+}
+
+function normalize(val) {
+  if (val === null || val === undefined) return '';
+  return String(val).trim().replace(/\s+/g, '');
+}
+
+function analyze() {
+  const col1 = parseInt(document.getElementById('col1').value);
+  const col2 = parseInt(document.getElementById('col2').value);
+
+  const bar = document.getElementById('progress-bar');
+  const fill = document.getElementById('progress-fill');
+  const msg = document.getElementById('msg');
+  bar.style.display = 'block';
+  fill.style.width = '20%';
+  msg.textContent = 'Leyendo archivos...';
+
+  setTimeout(() => {
+    const { headers: h1, rows: rows1 } = parseWorkbook(state.wb1, col1);
+    const { headers: h2, rows: rows2 } = parseWorkbook(state.wb2, col2);
+
+    fill.style.width = '50%';
+    msg.textContent = 'Comparando listas...';
+
+    // Build ID sets from RIT
+    const idsRIT = rows2.map(r => normalize(r[col2])).filter(Boolean);
+    const idCountRIT = {};
+    idsRIT.forEach(id => { idCountRIT[id] = (idCountRIT[id] || 0) + 1; });
+
+    fill.style.width = '70%';
+
+    // Classify KOKAN rows
+    const atendidos = [], faltantes = [];
+    rows1.forEach(row => {
+      const id = normalize(row[col1]);
+      if (!id) return;
+      if (idCountRIT[id]) atendidos.push(row);
+      else faltantes.push(row);
+    });
+
+    // Find repeated in RIT
+    const repetidos = rows2.filter(row => {
+      const id = normalize(row[col2]);
+      return id && idCountRIT[id] > 1;
+    });
+    // Deduplicate by id for display (show each repeated id once with count)
+    const seenRep = new Set();
+    const repetidosDedup = [];
+    repetidos.forEach(row => {
+      const id = normalize(row[col2]);
+      if (!seenRep.has(id)) {
+        seenRep.add(id);
+        repetidosDedup.push([...row, idCountRIT[id]]);
+      }
+    });
+
+    fill.style.width = '90%';
+
+    state.data.faltantes = faltantes;
+    state.data.atendidos = atendidos;
+    state.data.repetidos = repetidosDedup;
+    state.headers.faltantes = h1;
+    state.headers.atendidos = h1;
+    state.headers.repetidos = [...h2, 'Veces repetido'];
+    state.filtered.faltantes = faltantes;
+    state.filtered.atendidos = atendidos;
+    state.filtered.repetidos = repetidosDedup;
+
+    fill.style.width = '100%';
+    msg.textContent = '✓ Análisis completo';
+
+    setTimeout(() => {
+      bar.style.display = 'none';
+      msg.textContent = '';
+      renderResults();
+    }, 500);
+  }, 50);
+}
+
+function renderResults() {
+  const s = state.data;
+  document.getElementById('n-atendidos').textContent = s.atendidos.length.toLocaleString();
+  document.getElementById('n-faltantes').textContent = s.faltantes.length.toLocaleString();
+  document.getElementById('n-repetidos').textContent = s.repetidos.length.toLocaleString();
+  document.getElementById('badge-atendidos').textContent = s.atendidos.length.toLocaleString();
+  document.getElementById('badge-faltantes').textContent = s.faltantes.length.toLocaleString();
+  document.getElementById('badge-repetidos').textContent = s.repetidos.length.toLocaleString();
+
+  renderTable('faltantes');
+  renderTable('atendidos');
+  renderTable('repetidos');
+
+  document.getElementById('results-section').style.display = 'block';
+  document.getElementById('results-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderTable(key) {
+  const tbl = document.getElementById(`tbl-${key}`);
+  const headers = state.headers[key];
+  const rows = state.filtered[key];
+
+  // Header
+  tbl.querySelector('thead tr').innerHTML =
+    headers.map(h => `<th>${h || '—'}</th>`).join('');
+
+  // Body (virtual: max 500 for perf, search shows all filtered)
+  const show = rows.slice(0, 2000);
+  const tbody = tbl.querySelector('tbody');
+  tbody.innerHTML = show.map(row => `<tr>${headers.map((_, i) => `<td>${row[i] !== undefined ? row[i] : ''}</td>`).join('')}</tr>`).join('');
+
+  document.getElementById(`footer-${key}`).textContent =
+    `${rows.length.toLocaleString()} registros${rows.length > 2000 ? ' (mostrando primeros 2000)' : ''}`;
+}
+
+function filterTable(key, query) {
+  const q = query.toLowerCase().trim();
+  if (!q) {
+    state.filtered[key] = state.data[key];
+  } else {
+    state.filtered[key] = state.data[key].filter(row =>
+      row.some(cell => String(cell).toLowerCase().includes(q))
+    );
+  }
+  renderTable(key);
+}
+
+function switchTab(key) {
+  ['faltantes', 'atendidos', 'repetidos'].forEach(k => {
+    document.getElementById(`tab-${k}`).classList.toggle('active', k === key);
+    document.getElementById(`panel-${k}`).classList.toggle('active', k === key);
+  });
+}
+
+function downloadExcel(key) {
+  const headers = state.headers[key];
+  const rows = state.data[key];
+  const wsData = [headers, ...rows.map(r => headers.map((_, i) => r[i] !== undefined ? r[i] : ''))];
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  const wb = XLSX.utils.book_new();
+  const labels = { faltantes: 'Faltantes', atendidos: 'Atendidos', repetidos: 'Repetidos' };
+  XLSX.utils.book_append_sheet(wb, ws, labels[key]);
+  const today = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `${labels[key]}_${today}.xlsx`);
+}
+</script>
+</body>
+</html>
